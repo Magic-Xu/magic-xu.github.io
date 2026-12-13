@@ -11,7 +11,7 @@ interface Props {
 const { places, albums } = Astro.props;
 const domestic = places.filter(entry => entry.data.country === "中国");
 const overseas = places.filter(entry => entry.data.country !== "中国");
-const regionOrder = ["广东", "香港", "澳门", "江西", "浙江", "江苏", "上海", "山东", "河北", "北京", "内蒙古", "辽宁", "吉林", "黑龙江", "四川", "重庆", "云南"];
+const regionOrder = ["广东", "海南", "香港", "澳门", "江西", "浙江", "江苏", "上海", "山东", "河北", "北京", "内蒙古", "辽宁", "吉林", "黑龙江", "四川", "重庆", "云南"];
 const regions = [...new Set(domestic.map(entry => entry.data.region))].sort((a, b) => {
 	const rank = (region: string) => regionOrder.includes(region) ? regionOrder.indexOf(region) : regionOrder.length;
 	return rank(a) - rank(b) || a.localeCompare(b, "zh-CN");

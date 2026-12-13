@@ -21,6 +21,46 @@ test('Chinese reading headings update the active table of contents and progress'
   expect(await page.locator('.reading-progress').evaluate(e => new DOMMatrix(getComputedStyle(e).transform).a)).toBeGreaterThan(0);
 });
 
+test('article screenshots reserve their rendered dimensions before loading', async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const slug of ['google-play-closed-testing', 'google-play-one-time-purchase-testing']) {
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/images/blog/**', async route => {
+        await pending;
+        await route.continue();
+      });
+      const images = page.locator('.article-prose img');
+      const sizes = () => images.evaluateAll(nodes => nodes.map(node => {
+        const { width, height } = node.getBoundingClientRect();
+        return [width, height];
+      }));
+      let before;
+      try {
+        await page.goto('/writing/' + slug + '/', { waitUntil: 'domcontentloaded' });
+        await page.evaluate(() => document.fonts.ready);
+        before = await sizes();
+      } finally {
+        release();
+      }
+      await images.evaluateAll(nodes => Promise.all(nodes.map(node => {
+        const img = node as HTMLImageElement;
+        img.loading = 'eager';
+        return img.decode();
+      })));
+      await page.unroute('**/images/blog/**');
+      expect(before.length).toBeGreaterThan(0);
+      expect(before).toEqual(await sizes());
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (slug === 'google-play-one-time-purchase-testing') {
+        const portrait = page.getByAltText('购买后的 Pro 状态');
+        expect((await portrait.boundingBox())!.width).toBeLessThanOrEqual(300);
+      }
+    }
+  }
+});
+
 test('source credit opens UTF-8 HTML, fits narrow screens and returns home', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/'); await page.locator('.scene-credit').click();

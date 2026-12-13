@@ -23,7 +23,6 @@ function initRadio() {
   let layoutMotion: gsap.core.Timeline | undefined;
   let entrance: gsap.core.Tween | undefined;
   let gainMotion: gsap.core.Tween | undefined;
-  const resizeTimer = gsap.delayedCall(.12, () => settleSize()).pause();
   const openButton = el<HTMLButtonElement>("open");
   const playButtons = root.querySelectorAll<HTMLButtonElement>("[data-play]");
   const trackButtons = root.querySelectorAll<HTMLButtonElement>("[data-track]");
@@ -358,7 +357,8 @@ function initRadio() {
   library.button.addEventListener("click", () => setLibraryOpen(!library.open));
   el("channel-toggle").addEventListener("click", () => setLibraryView("channels"));
   el("channel-back").addEventListener("click", () => setLibraryView("tracks"));
-  window.addEventListener("resize", () => resizeTimer.restart(true));
+  // The shell clips its contents, so it must follow the panel's new CSS size before paint.
+  window.addEventListener("resize", settleSize);
   reduced.addEventListener("change", () => {
     if (reduced.matches) {
       finishEntrance(); gsap.killTweensOf([el("cover"), el("title")]);
