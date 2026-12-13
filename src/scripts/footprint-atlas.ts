@@ -91,14 +91,14 @@ function initAtlas() {
 	};
 	const scheduleRender = () => { if (!renderFrame) renderFrame = requestAnimationFrame(render); };
 	const resetView = () => { pristine = true; extent = fit(viewPins()); constrain(); render(); };
-	const openGroup = (members: Pin[], focus?: Pin) => {
+	const openGroup = (members: Pin[]) => {
 		let next = fit(members);
 		// Panning exposes surrounding cities too. Keep drill-down strictly inward even
 		// when those neighbors change the cluster membership between zoom levels.
 		if (next.width >= extent.width * .9) {
 			const width = Math.max(minWidth, extent.width / 2), height = extent.height * width / extent.width;
-			next = { west: (focus?.lon ?? next.west + next.width / 2) - width / 2,
-				north: (focus?.lat ?? next.north - next.height / 2) + height / 2, width, height };
+			next = { west: next.west + (next.width - width) / 2,
+				north: next.north - (next.height - height) / 2, width, height };
 		}
 		extent = next; pristine = false; constrain(); render();
 	};
@@ -159,12 +159,16 @@ function initAtlas() {
 	const reveal = (id: string) => {
 		const pin = pins.find(item => item.id === id);
 		if (!pin) return;
-		selection = id; view = countryView(pin.country); resetView();
-		for (let depth = 0; pin.element.hidden && depth < 8; depth++) {
-			const group = groups.find(group => group.includes(pin));
-			if (!group) break;
-			openGroup(group, pin);
-		}
+		selection = id; view = countryView(pin.country); pristine = false;
+		// Keep the requested place clear of the controls as dense clusters separate.
+		const overview = fit(viewPins());
+		let width = overview.width;
+		do {
+			const height = overview.height * width / overview.width;
+			extent = { west: pin.lon - width / 2, north: pin.lat + height / 2, width, height };
+			constrain(); render();
+			width = Math.max(minWidth, width / 2);
+		} while (pin.element.hidden && extent.width > minWidth);
 		markDirectory();
 	};
 	// Pan and zoom share the same geographic viewport; SVG and points move together.

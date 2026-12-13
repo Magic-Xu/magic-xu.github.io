@@ -99,6 +99,34 @@ test('channel choice respects play intent, fades sound, survives navigation and 
   expect(requests).toEqual([]);
 });
 
+test('the expanded library fits and its close button is reachable on the first frame after rotation', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/about/');
+  await page.locator('[data-open]').click();
+  await expect(page.locator('[data-launcher]')).toBeHidden();
+  await page.locator('[data-list-toggle]').click();
+  await expect(page.locator('[data-list-region]')).toHaveCSS('opacity', '1');
+  for (const size of [{ width: 568, height: 320 }, { width: 320, height: 568 }]) {
+    const frame = await page.evaluateHandle(() => ({
+      result: new Promise(resolve => window.addEventListener('resize', () => requestAnimationFrame(() => {
+        const shell = document.querySelector('[data-radio]')!.getBoundingClientRect();
+        const close = document.querySelector('[data-close]')!;
+        const button = close.getBoundingClientRect();
+        resolve({
+          inside: shell.top >= 0 && shell.left >= 0 && shell.bottom <= innerHeight && shell.right <= innerWidth,
+          clickable: close.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2))
+        });
+      }), { once: true }))
+    }));
+    await page.setViewportSize(size);
+    expect(await frame.evaluate(sample => sample.result)).toEqual({ inside: true, clickable: true });
+    await frame.dispose();
+    await expect(page.locator('[data-list-toggle]')).toHaveAttribute('aria-expanded', 'true');
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-open]')).toBeFocused();
+});
+
 test('panel and library animate continuously, while channel browsing keeps playback controls stationary', async ({ page }) => {
   await page.goto('/about/');
   const radio = page.locator('[data-radio]');

@@ -14,7 +14,7 @@ test('published journals show the approved notes, places and album without previ
     await expect(page.locator('.site-nav [aria-current="page"]')).toHaveText(journal.label);
     await expect(page.locator('.journal-empty, .journal-preview, meta[name="robots"]')).toHaveCount(0);
   }
-  await expect(page.locator('[data-map-link]')).toHaveCount(45);
+  await expect(page.locator('[data-map-link]')).toHaveCount(58);
   await expect(page.locator('#photos-title')).toHaveText('相机里的回忆');
   await expect(page.locator('.photo-gallery figure')).toHaveCount(14);
   await expect(page.locator('.photo-gallery time')).toHaveCount(0);
@@ -24,6 +24,28 @@ test('published journals show the approved notes, places and album without previ
   expect(dates).toEqual([...dates].sort().reverse());
   await expect(page.getByAltText('公司楼下公园的小猫', { exact: true })).toBeVisible();
   await expect(page.locator('.note-reference a')).toHaveCount(2);
+});
+
+test('each directory entry reveals a distinct pin clear of the map controls on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/footprints/');
+  await page.locator('.atlas-surface[data-interactive]').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const links = page.locator('[data-map-link]');
+  expect(await links.count()).toBeGreaterThan(0);
+  const obscured = await links.evaluateAll(entries => entries.flatMap(entry => {
+    const link = entry as HTMLAnchorElement;
+    link.click();
+    const pin = document.querySelector('[data-atlas-place][aria-current="location"]');
+    if (!pin || pin.getAttribute('data-atlas-place') !== link.dataset.mapLink) return [link.textContent];
+    const label = pin.querySelector('.atlas-label')!.getBoundingClientRect();
+    const controls = document.querySelector('.atlas-controls')!.getBoundingClientRect();
+    const overlaps = label.bottom > controls.top && label.top < controls.bottom
+      && label.right > controls.left && label.left < controls.right;
+    return overlaps ? [link.textContent] : [];
+  }));
+  expect(obscured).toEqual([]);
 });
 
 test('right-side scrolling docks the map and hands off to the page at both list boundaries', async ({ page }) => {
@@ -108,7 +130,7 @@ test('published notes and photos remain readable without JavaScript', async ({ b
     await expect(page.locator('.note-copy')).toHaveCount(3);
     await expect(page.locator('.note-copy').last()).toContainText('现象级爆火');
     await page.locator('.site-nav a[href="/footprints/"]').click();
-    await expect(page.locator('[data-map-link]')).toHaveCount(45);
+    await expect(page.locator('[data-map-link]')).toHaveCount(58);
     await expect(page.locator('.photo-gallery img')).toHaveCount(14);
     await expect(page.locator('#photos-title')).toHaveText('相机里的回忆');
   } finally { await context.close(); }
